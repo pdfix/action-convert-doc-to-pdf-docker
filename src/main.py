@@ -5,8 +5,9 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-from constants import CONFIG_FILE, DEFAULT_PDF_STANDARD, PDF_STANDARDS
+from constants import CONFIG_FILE, PDF_STANDARDS
 from doc_to_pdf import convert_to_pdf
 from exceptions import (
     EC_ARG_GENERAL,
@@ -14,10 +15,12 @@ from exceptions import (
     ArgumentInputNotExistsException,
     ArgumentOutputFolderNotExistsException,
     ArgumentOutputPdfException,
+    ArgumentParamsException,
     ExpectedException,
 )
 from image_update import DockerImageContainerUpdateChecker
 from logger import get_logger
+from params_parser import ParamsParser
 
 logger: logging.Logger = get_logger("app_logger")
 
@@ -45,13 +48,12 @@ def set_arguments(
                 )
             case "output":
                 parser.add_argument("--output", "-o", type=str, required=required_output, help=output_help)
-            case "standard":
+            case "params":
                 parser.add_argument(
-                    "--standard",
+                    "--params",
                     type=str,
-                    choices=list(PDF_STANDARDS.keys()),
-                    default=DEFAULT_PDF_STANDARD,
-                    help=f"PDF standard of the output. Defaults to {DEFAULT_PDF_STANDARD}",
+                    required=True,
+                    help="Path to JSON file with parameters: standard.",
                 )
 
 
@@ -77,8 +79,44 @@ def get_pdfix_config(path: str) -> None:
                 out.write(file.read())
 
 
+def read_params(params_path: str) -> dict[str, Any]:
+    """
+    Read the params JSON file into a dictionary of param name and value.
+
+    Args:
+        params_path (str): Path to params JSON file.
+
+    Returns:
+        Param values by name.
+    """
+    params_parser = ParamsParser(params_path, [])
+    params_parser.parse()
+    return params_parser.params
+
+
+def check_standard(params: dict[str, Any]) -> str:
+    """
+    PDF standard of the output from params.
+
+    Args:
+        params (dict[str, Any]): Params from the params JSON file.
+
+    Returns:
+        One of the keys of PDF_STANDARDS.
+    """
+    try:
+        standard: str = str(params["standard"])
+    except KeyError:
+        raise ArgumentParamsException("Missing parameter 'standard'.")
+    if standard not in PDF_STANDARDS:
+        raise ArgumentParamsException(f"Parameter 'standard' must be one of: {', '.join(PDF_STANDARDS)}.")
+    return standard
+
+
 def run_doc_to_pdf_subcommand(args) -> None:
-    doc_to_pdf(args.input, args.output, args.standard)
+    params: dict[str, Any] = read_params(args.params)
+    standard: str = check_standard(params)
+    doc_to_pdf(args.input, args.output, standard)
 
 
 # @KA:action pdfix_convert_doc_to_pdf_libreoffice
@@ -182,7 +220,7 @@ def main() -> None:
         "doc-to-pdf",
         help="Convert word processing document to PDF/UA document.",
     )
-    set_arguments(doc_to_pdf_parser, ["input", "output", "standard"], True, "Output PDF file")
+    set_arguments(doc_to_pdf_parser, ["input", "output", "params"], True, "Output PDF file")
     doc_to_pdf_parser.set_defaults(func=run_doc_to_pdf_subcommand)
 
     # Parse arguments

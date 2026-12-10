@@ -55,7 +55,7 @@ else
 fi
 
 info "Test #03: Run doc-to-pdf for docx file"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.docx -o $TEMPORARY_DIRECTORY/example.pdf > /dev/null
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.docx -o $TEMPORARY_DIRECTORY/example.pdf --params examples/params.json > /dev/null
 if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/example.pdf" ]; then
     success "passed"
 else

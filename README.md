@@ -9,6 +9,7 @@ A Docker image that converts Word documents (DOC, DOCX) and other word processin
   - [Usage](#usage)
   - [Commands](#commands)
   - [Arguments](#arguments)
+    - [Params JSON](#params-json)
   - [How it works](#how-it-works)
   - [Exit codes](#exit-codes)
   - [Examples](#examples)
@@ -40,14 +41,28 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest <comm
 |---|:---:|---|---|
 | `--input`, `-i` | yes | Path to an existing `.docx`, `.doc`, `.odt`, `.rtf`, ... file | Input document |
 | `--output`, `-o` | yes | Path for the output `.pdf` file in an existing directory | Output PDF |
-| `--standard` | no | One of: `ua1` (PDF/UA-1), `ua2` (PDF/UA-2), `ua1-a2b` (PDF/UA-1 and PDF/A-2b), `ua2-a4` (PDF/UA-2 and PDF/A-4) (default: `ua1`) | Standard of the output PDF |
+| `--params` | yes | Path to a `.json` file | Parameters, see [Params JSON](#params-json) |
+
+### Params JSON
+
+`--params` is a JSON array of parameter objects with at least `name` and `value`, as PDFix Desktop writes it (see `examples/params.json`):
+
+| Name | Required | Value | Description |
+|---|:---:|---|---|
+| `standard` | yes | One of: `ua1` (PDF/UA-1), `ua2` (PDF/UA-2), `ua1-a2b` (PDF/UA-1 and PDF/A-2b), `ua2-a4` (PDF/UA-2 and PDF/A-4) (Desktop default: `ua1`) | Standard of the output PDF |
+
+```json
+[
+    {"name": "standard", "value": "ua1-a2b"}
+]
+```
 
 ## How it works
 
-- LibreOffice Writer (headless) converts DOC, DOCX, ODT or RTF into a tagged PDF with PDF/UA (`ua1`, `ua2`) or PDF/A + PDF/UA, depending on `--standard`.
+- LibreOffice Writer (headless) converts DOC, DOCX, ODT or RTF into a tagged PDF with PDF/UA (`ua1`, `ua2`) or PDF/A + PDF/UA, depending on `standard`.
 - Tags come from the document: heading styles, lists, tables, image alternative text, hyperlink ScreenTips and the document title.
 - Microsoft fonts are not in the image; metric-compatible replacements (Carlito, Caladea, Liberation) keep the layout.
-- **Checks before processing:** output extension (11) and folder (12), input (13), then the conversion.
+- **Checks before processing:** params file and `standard` value (14), output extension (11) and folder (12), input (13), then the conversion.
 
 ## Exit codes
 
@@ -59,22 +74,23 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest <comm
 | 11 | Output file must be PDF document |
 | 12 | Output folder does not exist |
 | 13 | Input file does not exist |
+| 14 | Missing or invalid parameters |
 | 30 | Failed to convert document to PDF |
 | 31 | Failed to open input document. The document is damaged, password protected or in unsupported format |
 | 32 | Failed to save PDF document |
 
 ## Examples
 
-Convert a DOCX file to PDF/UA-1:
+Convert a DOCX file to PDF/UA-1 (`params.json` with `"value": "ua1"`):
 
 ```bash
-docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf -i /data/report.docx -o /data/report.pdf
+docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf -i /data/report.docx -o /data/report.pdf --params /data/params.json
 ```
 
-Convert a DOC file to PDF/UA-1 and PDF/A-2b:
+Convert a DOC file to PDF/UA-1 and PDF/A-2b (`params.json` as in [Params JSON](#params-json)):
 
 ```bash
-docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf -i /data/report.doc -o /data/report.pdf --standard ua1-a2b
+docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf -i /data/report.doc -o /data/report.pdf --params /data/params.json
 ```
 
 ## Notes

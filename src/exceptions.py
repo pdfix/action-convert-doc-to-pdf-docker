@@ -2,6 +2,7 @@ EC_ARG_GENERAL: int = 10
 EC_ARG_OUTPUT_PDF: int = 11
 EC_ARG_OUTPUT_FOLDER_NOT_EXISTS: int = 12
 EC_ARG_INPUT_NOT_EXISTS: int = 13
+EC_ARG_PARAMS: int = 14
 
 EC_LIBREOFFICE_FAILED_TO_CONVERT: int = 30
 EC_LIBREOFFICE_FAILED_TO_LOAD_INPUT: int = 31
@@ -11,6 +12,7 @@ MESSAGE_ARG_GENERAL: str = "Failed to parse arguments. Please check the usage an
 MESSAGE_ARG_OUTPUT_PDF: str = "Output file must be PDF document."
 MESSAGE_ARG_OUTPUT_FOLDER_NOT_EXISTS: str = "Output folder does not exist."
 MESSAGE_ARG_INPUT_NOT_EXISTS: str = "Input file does not exist."
+MESSAGE_ARG_PARAMS: str = "Missing or invalid parameters."
 
 MESSAGE_LIBREOFFICE_FAILED_TO_CONVERT: str = "Failed to convert document to PDF."
 MESSAGE_LIBREOFFICE_FAILED_TO_LOAD_INPUT: str = (
@@ -84,6 +86,18 @@ class ArgumentInputNotExistsException(ExpectedException):
         """
         super().__init__(EC_ARG_INPUT_NOT_EXISTS)
         self._add_note(f"{MESSAGE_ARG_INPUT_NOT_EXISTS} {path}")
+
+
+class ArgumentParamsException(ExpectedException):
+    """Raised when the params JSON file is missing, not valid or has an invalid value."""
+
+    def __init__(self, detail: str) -> None:
+        """
+        Args:
+            detail (str): What is wrong with the params.
+        """
+        super().__init__(EC_ARG_PARAMS)
+        self._add_note(f"{MESSAGE_ARG_PARAMS} {detail}")
 
 
 class FailedToConvertException(ExpectedException):

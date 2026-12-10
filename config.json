@@ -14,7 +14,7 @@
                 "name": "pdfix/convert-doc-to-pdf",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --standard \"${standard}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_doc",
@@ -31,7 +31,9 @@
                     "type": "file_path",
                     "ext": "pdf",
                     "value": ""
-                },
+                }
+            ],
+            "params": [
                 {
                     "title": "PDF standard",
                     "name": "standard",
@@ -63,6 +65,7 @@
                 "11": "Output file must be PDF document.",
                 "12": "Output folder does not exist.",
                 "13": "Input file does not exist.",
+                "14": "Missing or invalid parameters.",
                 "30": "Failed to convert document to PDF.",
                 "31": "Failed to open input document. The document is damaged, password protected or in unsupported format.",
                 "32": "Failed to save PDF document."
