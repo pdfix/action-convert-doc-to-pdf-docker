@@ -36,6 +36,6 @@ COPY src/ /usr/doc-to-pdf/src/
 
 # License
 COPY THIRD_PARTY_LICENSES.md /THIRD_PARTY_LICENSES.md
-LABEL license="LibreOffice (MPL-2.0), Carlito, Caladea and Liberation fonts (OFL-1.1), DejaVu fonts (Bitstream Vera Fonts License)"
+LABEL license="https://pdfix.net/terms (PDFix SDK), LibreOffice (MPL-2.0), Carlito, Caladea and Liberation fonts (OFL-1.1), DejaVu fonts (Bitstream Vera Fonts License)"
 
 ENTRYPOINT ["/usr/doc-to-pdf/venv/bin/python3", "/usr/doc-to-pdf/src/main.py"]

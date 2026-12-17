@@ -1,8 +1,15 @@
+from pdfixsdk import Pdfix
+
 EC_ARG_GENERAL: int = 10
 EC_ARG_OUTPUT_PDF: int = 11
 EC_ARG_OUTPUT_FOLDER_NOT_EXISTS: int = 12
 EC_ARG_INPUT_NOT_EXISTS: int = 13
 EC_ARG_PARAMS: int = 14
+
+EC_PDFIX_INITIALIZE: int = 20
+EC_PDFIX_ACTIVATION_FAILED: int = 21
+EC_PDFIX_AUTHORIZATION_FAILED: int = 22
+EC_PDFIX_FAILED_TO_OPEN: int = 23
 
 EC_LIBREOFFICE_FAILED_TO_CONVERT: int = 30
 EC_LIBREOFFICE_FAILED_TO_LOAD_INPUT: int = 31
@@ -13,6 +20,11 @@ MESSAGE_ARG_OUTPUT_PDF: str = "Output file must be PDF document."
 MESSAGE_ARG_OUTPUT_FOLDER_NOT_EXISTS: str = "Output folder does not exist."
 MESSAGE_ARG_INPUT_NOT_EXISTS: str = "Input file does not exist."
 MESSAGE_ARG_PARAMS: str = "Missing or invalid parameters."
+
+MESSAGE_PDFIX_INITIALIZE: str = "Failed to initialize PDFix SDK."
+MESSAGE_PDFIX_ACTIVATION_FAILED: str = "Failed to activate PDFix SDK account."
+MESSAGE_PDFIX_AUTHORIZATION_FAILED: str = "Failed to authorize PDFix SDK account."
+MESSAGE_PDFIX_FAILED_TO_OPEN: str = "Failed to open converted PDF document."
 
 MESSAGE_LIBREOFFICE_FAILED_TO_CONVERT: str = "Failed to convert document to PDF."
 MESSAGE_LIBREOFFICE_FAILED_TO_LOAD_INPUT: str = (
@@ -35,6 +47,8 @@ class ExpectedException(BaseException):
         """
         self.error_code: int = error_code
         self.message: str = ""
+        # Error text from PDFix SDK, logged on its own line after the message
+        self.sdk_error: str = ""
 
     def _add_note(self, note: str) -> None:
         """
@@ -98,6 +112,69 @@ class ArgumentParamsException(ExpectedException):
         """
         super().__init__(EC_ARG_PARAMS)
         self._add_note(f"{MESSAGE_ARG_PARAMS} {detail}")
+
+
+class PdfixInitializeException(ExpectedException):
+    """Raised when PDFix SDK cannot be initialized."""
+
+    def __init__(self) -> None:
+        """Initialize with the SDK initialization error code and message."""
+        super().__init__(EC_PDFIX_INITIALIZE)
+        self._add_note(MESSAGE_PDFIX_INITIALIZE)
+
+
+class PdfixException(ExpectedException):
+    """Base exception for PDFix SDK failures, keeps the SDK error text."""
+
+    def __init__(self, pdfix: Pdfix, error_code: int, message: str) -> None:
+        """
+        Args:
+            pdfix (Pdfix): PDFix SDK instance with the last error.
+            error_code (int): Exit code returned to the caller.
+            message (str): Message shown to the user.
+        """
+        super().__init__(error_code)
+        self._add_note(message.strip())
+        pdfix_error_code: int = pdfix.GetErrorType()
+        # PDFix SDK returns error text as bytes
+        pdfix_error: bytes | str = pdfix.GetError()
+        pdfix_error_text: str = (
+            pdfix_error.decode("utf-8", errors="replace") if isinstance(pdfix_error, bytes) else str(pdfix_error)
+        )
+        self.sdk_error = f"PDFix SDK error {pdfix_error_code}: {pdfix_error_text}"
+
+
+class PdfixActivationException(PdfixException):
+    """Raised when the PDFix license key cannot be activated."""
+
+    def __init__(self, pdfix: Pdfix) -> None:
+        """
+        Args:
+            pdfix (Pdfix): PDFix SDK instance with the last error.
+        """
+        super().__init__(pdfix, EC_PDFIX_ACTIVATION_FAILED, MESSAGE_PDFIX_ACTIVATION_FAILED)
+
+
+class PdfixAuthorizationException(PdfixException):
+    """Raised when the PDFix account license name and key are not valid."""
+
+    def __init__(self, pdfix: Pdfix) -> None:
+        """
+        Args:
+            pdfix (Pdfix): PDFix SDK instance with the last error.
+        """
+        super().__init__(pdfix, EC_PDFIX_AUTHORIZATION_FAILED, MESSAGE_PDFIX_AUTHORIZATION_FAILED)
+
+
+class PdfixFailedToOpenException(PdfixException):
+    """Raised when PDFix SDK cannot open the PDF created by LibreOffice."""
+
+    def __init__(self, pdfix: Pdfix) -> None:
+        """
+        Args:
+            pdfix (Pdfix): PDFix SDK instance with the last error.
+        """
+        super().__init__(pdfix, EC_PDFIX_FAILED_TO_OPEN, MESSAGE_PDFIX_FAILED_TO_OPEN)
 
 
 class FailedToConvertException(ExpectedException):

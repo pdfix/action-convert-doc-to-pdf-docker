@@ -46,6 +46,10 @@ def set_arguments(
                 parser.add_argument(
                     "--input", "-i", type=str, required=True, help="The input document (DOC, DOCX, ODT, RTF, ...)"
                 )
+            case "key":
+                parser.add_argument("--key", type=str, default="", nargs="?", help="PDFix license key.")
+            case "name":
+                parser.add_argument("--name", type=str, default="", nargs="?", help="PDFix license name.")
             case "output":
                 parser.add_argument("--output", "-o", type=str, required=required_output, help=output_help)
             case "params":
@@ -116,19 +120,19 @@ def check_standard(params: dict[str, Any]) -> str:
 def run_doc_to_pdf_subcommand(args) -> None:
     params: dict[str, Any] = read_params(args.params)
     standard: str = check_standard(params)
-    doc_to_pdf(args.input, args.output, standard)
+    doc_to_pdf(args.name, args.key, args.input, args.output, standard)
 
 
 # @KA:action pdfix_convert_doc_to_pdf_libreoffice
 # @KA:desc Converts a Word document to an accessible PDF (PDF/UA) using LibreOffice. The PDF is
 # tagged from the structure of the document: heading styles, lists, tables, images with alternative
-# text, hyperlinks and the document title. The input file is not changed, the PDF is saved as the
-# output file.
+# text, hyperlinks and the document title. PDFix SDK then adds what LibreOffice leaves out: a title,
+# link descriptions, the document language and the description. The input file is not changed, the
+# PDF is saved as the output file.
 # @KA:context Run when you have the source Word document and need an accessible PDF from it.
 # The result is only as accessible as the document: set the document title, use heading styles,
 # add alternative text to images and a ScreenTip to hyperlinks before converting. Runs locally in
-# Docker, nothing leaves your computer and no PDFix license is needed; the first run downloads the
-# image and takes longer.
+# Docker, nothing leaves your computer; the first run downloads the image and takes longer.
 # @KA:param input_doc
 # @KA:desc Word document to convert. PDFix Desktop offers DOCX files. Only word processing
 # documents are supported; spreadsheets, presentations and PDFs are not. Password-protected
@@ -163,6 +167,23 @@ def run_doc_to_pdf_subcommand(args) -> None:
 # @KA:problem PDF/UA validation reports missing title, alternative text or link description.
 # @KA:solution Fix it in the Word document and convert again, or fix the PDF with PDFix
 # actions.
+# @KA:logic Improvements
+# @KA:desc After LibreOffice, PDFix SDK adds only what is missing and keeps everything LibreOffice
+# wrote. A document without title gets the file name of the Word document as title. A link
+# without ScreenTip gets its text (or its address) as description. When most of the text is in
+# another language than the document language, the document language is changed and the rest
+# of the text keeps its language. The Word description ("Comments") becomes the PDF subject when
+# the document has no subject. Bulleted lists get a list numbering required by PDF/UA-2. DOC files
+# lose image alternative text and link ScreenTips in LibreOffice and these cannot be added back.
+# @KA:problem PDF/UA validation reports missing alternative text in a PDF from a DOC file.
+# @KA:solution Save the document as DOCX in Word and convert it again, or add alternative text
+# with PDFix actions.
+# @KA:logic PDFix license
+# @KA:desc The license name and key from PDFix Desktop are used to authorize PDFix SDK. Without a
+# license the trial is used, which adds watermarks and may redact random content in the output PDF.
+# @KA:problem "Failed to authorize PDFix SDK account." (error 22) or "Failed to activate PDFix SDK
+# account." (error 21)
+# @KA:solution The license name or key is not valid. Check the license in PDFix Desktop settings.
 # @KA:logic Fonts
 # @KA:desc Microsoft fonts are not included. Calibri, Cambria, Arial, Times New Roman and
 # Courier New are replaced by fonts with the same character widths (Carlito, Caladea,
@@ -176,11 +197,13 @@ def run_doc_to_pdf_subcommand(args) -> None:
 # @KA:problem "Failed to save PDF document." (error 32)
 # @KA:solution The output file cannot be written, for example it is open in another
 # application or the folder is read-only. Close the file or select another output file.
-def doc_to_pdf(input_path: str, output_path: str, standard: str) -> None:
+def doc_to_pdf(license_name: str, license_key: str, input_path: str, output_path: str, standard: str) -> None:
     """
     Converts word processing document to PDF document.
 
     Args:
+        license_name (str): PDFix license name (e-mail).
+        license_key (str): PDFix license key.
         input_path (str): Path to input document.
         output_path (str): Path to output PDF document.
         standard (str): PDF standard of the output.
@@ -196,7 +219,7 @@ def doc_to_pdf(input_path: str, output_path: str, standard: str) -> None:
     if not input_file.is_file():
         raise ArgumentInputNotExistsException(input_file.as_posix())
 
-    convert_to_pdf(input_path, output_path, standard)
+    convert_to_pdf(input_path, output_path, standard, license_name, license_key)
 
 
 def main() -> None:
@@ -220,7 +243,7 @@ def main() -> None:
         "doc-to-pdf",
         help="Convert word processing document to PDF/UA document.",
     )
-    set_arguments(doc_to_pdf_parser, ["input", "output", "params"], True, "Output PDF file")
+    set_arguments(doc_to_pdf_parser, ["name", "key", "input", "output", "params"], True, "Output PDF file")
     doc_to_pdf_parser.set_defaults(func=run_doc_to_pdf_subcommand)
 
     # Parse arguments
@@ -257,6 +280,8 @@ def main() -> None:
             args.func(args)
         except ExpectedException as e:
             logger.error(e.message)
+            if e.sdk_error:
+                logger.error(e.sdk_error)
             sys.exit(e.error_code)
         except Exception as e:
             # not expected exception -> print stack trace and what exception happened

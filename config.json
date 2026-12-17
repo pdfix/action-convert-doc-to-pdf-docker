@@ -5,7 +5,7 @@
         {
             "title": "Convert Word to PDF (LibreOffice)",
             "name": "pdfix_convert_doc_to_pdf_libreoffice",
-            "desc": "Converts Word document (DOC, DOCX) or other word processing document to PDF/UA using LibreOffice [Local]",
+            "desc": "Converts Word document (DOC, DOCX) or other word processing document to PDF/UA using LibreOffice and PDFix SDK [Local]",
             "version": "v0.0.0",
             "icon": "doc_to_pdf",
             "category": "Conversion",
@@ -14,7 +14,7 @@
                 "name": "pdfix/convert-doc-to-pdf",
                 "tag": "latest"
             },
-            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
             "args": [
                 {
                     "name": "input_doc",
@@ -66,6 +66,10 @@
                 "12": "Output folder does not exist.",
                 "13": "Input file does not exist.",
                 "14": "Missing or invalid parameters.",
+                "20": "Failed to initialize PDFix SDK.",
+                "21": "Failed to activate PDFix SDK account.",
+                "22": "Failed to authorize PDFix SDK account.",
+                "23": "Failed to open converted PDF document.",
                 "30": "Failed to convert document to PDF.",
                 "31": "Failed to open input document. The document is damaged, password protected or in unsupported format.",
                 "32": "Failed to save PDF document."

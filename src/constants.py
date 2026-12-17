@@ -20,3 +20,13 @@ PDF_STANDARDS: dict[str, int] = {
     PDF_STANDARD_UA2_A4: 4,  # PDF/A-4 + PDF/UA-2
 }
 DEFAULT_PDF_STANDARD: str = PDF_STANDARD_UA1
+
+# Progress steps, the progress bar total is their sum
+PROGRESS_CONVERSION_STEP: int = 70  # LibreOffice conversion
+PROGRESS_IMPROVEMENT_STEP: int = 30  # PDFix SDK improvements and saving
+
+# Longest text read from a tag (link text used as link description, list label)
+TAG_TEXT_MAX_LENGTH: int = 1000
+
+DOCX_CORE_PROPERTIES_PATH: str = "docProps/core.xml"
+DOCX_DESCRIPTION_TAG: str = "{http://purl.org/dc/elements/1.1/}description"

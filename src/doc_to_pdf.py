@@ -1,19 +1,27 @@
 import json
 import logging
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Optional
 
+from pdfixsdk import GetPdfix, Pdfix
 from tqdm import tqdm
 
-from constants import LIBREOFFICE_EXECUTABLE_PATH, PDF_STANDARDS
+from constants import (
+    LIBREOFFICE_EXECUTABLE_PATH,
+    PDF_STANDARDS,
+    PROGRESS_CONVERSION_STEP,
+    PROGRESS_IMPROVEMENT_STEP,
+)
 from exceptions import (
     FailedToConvertException,
     FailedToLoadInputException,
-    FailedToSaveOutputException,
+    PdfixInitializeException,
 )
 from logger import get_logger
+from pdf_improver import PdfImprover
+from utils_sdk import authorize_sdk
 
 logger: logging.Logger = get_logger("app_logger")
 
@@ -63,55 +71,90 @@ def build_command(input_path: Path, output_directory: Path, standard: str) -> li
     ]
 
 
-def convert_to_pdf(input: str, output: str, standard: str) -> None:
+def run_libreoffice(input_path: Path, output_directory: Path, standard: str) -> Path:
     """
-    Converts a word processing document (DOC, DOCX, ODT, RTF, ...) to PDF/UA using LibreOffice.
+    Converts a document to PDF with headless LibreOffice.
+
+    Args:
+        input_path (Path): Document to convert.
+        output_directory (Path): Empty directory where LibreOffice writes "<input stem>.pdf".
+        standard (str): One of the keys of PDF_STANDARDS.
+
+    Returns:
+        Path to the PDF created by LibreOffice.
+
+    Raises:
+        FailedToLoadInputException: If LibreOffice cannot open the input document.
+        FailedToConvertException: If LibreOffice fails for another reason.
+    """
+    command: list[str] = build_command(input_path, output_directory, standard)
+    result: subprocess.CompletedProcess[str] = subprocess.run(command, capture_output=True, text=True, check=False)
+    logger.debug(f"Return code: {result.returncode}\nSTDOUT: {result.stdout}\nSTDERR: {result.stderr}")
+
+    if result.returncode != 0:
+        # Printed by LibreOffice for damaged, password protected or unsupported documents
+        if "source file could not be loaded" in result.stderr:
+            raise FailedToLoadInputException()
+        logger.error(f"LibreOffice failed with return code {result.returncode}: {result.stderr}")
+        raise FailedToConvertException()
+
+    converted_path: Path = output_directory.joinpath(f"{input_path.stem}.pdf")
+    if not converted_path.is_file():
+        logger.error(f"LibreOffice finished without creating PDF: {result.stdout}\n{result.stderr}")
+        raise FailedToConvertException()
+    return converted_path
+
+
+def convert_to_pdf(input: str, output: str, standard: str, license_name: str, license_key: str) -> None:
+    """
+    Converts a word processing document (DOC, DOCX, ODT, RTF, ...) to PDF/UA using LibreOffice and adds
+    what LibreOffice leaves out using PDFix SDK.
 
     Args:
         input (str): Path to the input document.
         output (str): Path to the output PDF document.
         standard (str): One of the keys of PDF_STANDARDS.
+        license_name (str): PDFix license name (e-mail).
+        license_key (str): PDFix license key.
 
     Raises:
+        PdfixInitializeException: If PDFix SDK cannot be initialized.
+        PdfixAuthorizationException, PdfixActivationException: If the license is not valid.
         FailedToLoadInputException: If LibreOffice cannot open the input document.
         FailedToConvertException: If LibreOffice fails for another reason.
+        PdfixFailedToOpenException: If PDFix SDK cannot open the PDF created by LibreOffice.
         FailedToSaveOutputException: If the PDF cannot be saved to the output path.
     """
     input_path: Path = Path(input).resolve()
 
     output_path: Path = Path(output).resolve()
 
-    with tqdm(total=100) as progress_bar:
-        progress_bar.set_description("Converting")
-        progress_bar.refresh()
+    pdfix: Optional[Pdfix] = GetPdfix()
+    if pdfix is None:
+        raise PdfixInitializeException()
 
-        # LibreOffice names the output after the input, so it is written into own directory first
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            output_directory: Path = Path(temporary_directory)
-            command: list[str] = build_command(input_path, output_directory, standard)
-            result: subprocess.CompletedProcess[str] = subprocess.run(
-                command, capture_output=True, text=True, check=False
-            )
-            logger.debug(f"Return code: {result.returncode}\nSTDOUT: {result.stdout}\nSTDERR: {result.stderr}")
+    try:
+        # License is checked before the conversion, so a wrong license fails fast
+        authorize_sdk(pdfix, license_name, license_key)
 
-            if result.returncode != 0:
-                # Printed by LibreOffice for damaged, password protected or unsupported documents
-                if "source file could not be loaded" in result.stderr:
-                    raise FailedToLoadInputException()
-                logger.error(f"LibreOffice failed with return code {result.returncode}: {result.stderr}")
-                raise FailedToConvertException()
+        with tqdm(total=PROGRESS_CONVERSION_STEP + PROGRESS_IMPROVEMENT_STEP) as progress_bar:
+            progress_bar.set_description("Converting")
+            progress_bar.refresh()
 
-            converted_path: Path = output_directory.joinpath(f"{input_path.stem}.pdf")
-            if not converted_path.is_file():
-                logger.error(f"LibreOffice finished without creating PDF: {result.stdout}\n{result.stderr}")
-                raise FailedToConvertException()
+            # LibreOffice names the output after the input, so it is written into own directory first
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                converted_path: Path = run_libreoffice(input_path, Path(temporary_directory), standard)
 
-            try:
-                shutil.move(converted_path, output_path)
-            except OSError as e:
-                logger.error(f"{e}")
-                raise FailedToSaveOutputException()
+                progress_bar.update(PROGRESS_CONVERSION_STEP)
+                progress_bar.set_description("Improving")
+                progress_bar.refresh()
 
-        progress_bar.n = 100
-        progress_bar.set_description("Done")
-        progress_bar.refresh()
+                with PdfImprover(pdfix, input_path, converted_path) as improver:
+                    improver.improve()
+                    improver.save(output_path)
+
+            progress_bar.update(PROGRESS_IMPROVEMENT_STEP)
+            progress_bar.set_description("Done")
+            progress_bar.refresh()
+    finally:
+        pdfix.Destroy()
