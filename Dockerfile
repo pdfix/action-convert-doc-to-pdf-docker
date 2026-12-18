@@ -2,7 +2,7 @@
 # Pinned to trixie because LibreOffice comes from trixie-backports (PDF/UA-2 needs LibreOffice 25.8+)
 FROM debian:trixie-slim
 
-# Update system and install Python, LibreOffice Writer (without GUI), and fonts
+# Update system and install Python, LibreOffice Writer, Calc and Impress (without GUI), and fonts
 # - fonts-crosextra-carlito / caladea are metric-compatible with Calibri / Cambria
 # - fonts-liberation2 is metric-compatible with Arial, Times New Roman and Courier New
 RUN echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list && \
@@ -17,6 +17,8 @@ RUN echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sou
     fonts-dejavu-core \
     fonts-liberation2 \
     && apt-get install -y --no-install-recommends -t trixie-backports \
+    libreoffice-calc-nogui \
+    libreoffice-impress-nogui \
     libreoffice-writer-nogui \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*

@@ -9,11 +9,17 @@ from pdfixsdk import GetPdfix, Pdfix
 from tqdm import tqdm
 
 from constants import (
+    EXCEL_EXPORT_FILTER,
+    EXCEL_EXTENSIONS,
     LIBREOFFICE_EXECUTABLE_PATH,
     PDF_STANDARDS,
+    POWERPOINT_EXPORT_FILTER,
+    POWERPOINT_EXTENSIONS,
     PROGRESS_CONVERSION_STEP,
     PROGRESS_IMPROVEMENT_STEP,
+    WORD_EXPORT_FILTER,
 )
+from excel_improver import ExcelImprover
 from exceptions import (
     FailedToConvertException,
     FailedToLoadInputException,
@@ -21,9 +27,29 @@ from exceptions import (
 )
 from logger import get_logger
 from pdf_improver import PdfImprover
+from powerpoint_improver import PowerPointImprover
 from utils_sdk import authorize_sdk
+from word_improver import WordImprover
 
 logger: logging.Logger = get_logger("app_logger")
+
+
+def get_office_format(input_path: Path) -> tuple[str, type[PdfImprover]]:
+    """
+    Selects how a document is converted from its extension.
+
+    Args:
+        input_path (Path): Document to convert.
+
+    Returns:
+        LibreOffice PDF export filter name and the class with improvements of the converted PDF.
+    """
+    extension: str = input_path.suffix.lower()
+    if extension in EXCEL_EXTENSIONS:
+        return EXCEL_EXPORT_FILTER, ExcelImprover
+    if extension in POWERPOINT_EXTENSIONS:
+        return POWERPOINT_EXPORT_FILTER, PowerPointImprover
+    return WORD_EXPORT_FILTER, WordImprover
 
 
 def build_filter_options(standard: str) -> str:
@@ -37,7 +63,7 @@ def build_filter_options(standard: str) -> str:
         standard (str): One of the keys of PDF_STANDARDS.
 
     Returns:
-        JSON string used after "pdf:writer_pdf_Export:" in "--convert-to".
+        JSON string used after "pdf:<export filter>:" in "--convert-to".
     """
     options: dict[str, dict[str, str]] = {
         "PDFUACompliance": {"type": "boolean", "value": "true"},
@@ -47,7 +73,7 @@ def build_filter_options(standard: str) -> str:
     return json.dumps(options, separators=(",", ":"))
 
 
-def build_command(input_path: Path, output_directory: Path, standard: str) -> list[str]:
+def build_command(input_path: Path, output_directory: Path, standard: str, export_filter: str) -> list[str]:
     """
     Builds headless LibreOffice command line that converts one document to PDF.
 
@@ -55,6 +81,7 @@ def build_command(input_path: Path, output_directory: Path, standard: str) -> li
         input_path (Path): Document to convert.
         output_directory (Path): Directory where LibreOffice writes "<input stem>.pdf".
         standard (str): One of the keys of PDF_STANDARDS.
+        export_filter (str): LibreOffice PDF export filter name.
 
     Returns:
         Command line arguments.
@@ -64,14 +91,14 @@ def build_command(input_path: Path, output_directory: Path, standard: str) -> li
         "--headless",
         "--convert-to",
         # Export filter options can be passed only together with the export filter name
-        f"pdf:writer_pdf_Export:{build_filter_options(standard)}",
+        f"pdf:{export_filter}:{build_filter_options(standard)}",
         "--outdir",
         output_directory.as_posix(),
         input_path.as_posix(),
     ]
 
 
-def run_libreoffice(input_path: Path, output_directory: Path, standard: str) -> Path:
+def run_libreoffice(input_path: Path, output_directory: Path, standard: str, export_filter: str) -> Path:
     """
     Converts a document to PDF with headless LibreOffice.
 
@@ -79,6 +106,7 @@ def run_libreoffice(input_path: Path, output_directory: Path, standard: str) -> 
         input_path (Path): Document to convert.
         output_directory (Path): Empty directory where LibreOffice writes "<input stem>.pdf".
         standard (str): One of the keys of PDF_STANDARDS.
+        export_filter (str): LibreOffice PDF export filter name.
 
     Returns:
         Path to the PDF created by LibreOffice.
@@ -87,7 +115,7 @@ def run_libreoffice(input_path: Path, output_directory: Path, standard: str) -> 
         FailedToLoadInputException: If LibreOffice cannot open the input document.
         FailedToConvertException: If LibreOffice fails for another reason.
     """
-    command: list[str] = build_command(input_path, output_directory, standard)
+    command: list[str] = build_command(input_path, output_directory, standard, export_filter)
     result: subprocess.CompletedProcess[str] = subprocess.run(command, capture_output=True, text=True, check=False)
     logger.debug(f"Return code: {result.returncode}\nSTDOUT: {result.stdout}\nSTDERR: {result.stderr}")
 
@@ -107,7 +135,7 @@ def run_libreoffice(input_path: Path, output_directory: Path, standard: str) -> 
 
 def convert_to_pdf(input: str, output: str, standard: str, license_name: str, license_key: str) -> None:
     """
-    Converts a word processing document (DOC, DOCX, ODT, RTF, ...) to PDF/UA using LibreOffice and adds
+    Converts an Office document (DOCX, XLSX, PPTX, ...) to PDF/UA using LibreOffice and adds
     what LibreOffice leaves out using PDFix SDK.
 
     Args:
@@ -129,6 +157,8 @@ def convert_to_pdf(input: str, output: str, standard: str, license_name: str, li
 
     output_path: Path = Path(output).resolve()
 
+    export_filter, improver_class = get_office_format(input_path)
+
     pdfix: Optional[Pdfix] = GetPdfix()
     if pdfix is None:
         raise PdfixInitializeException()
@@ -143,13 +173,13 @@ def convert_to_pdf(input: str, output: str, standard: str, license_name: str, li
 
             # LibreOffice names the output after the input, so it is written into own directory first
             with tempfile.TemporaryDirectory() as temporary_directory:
-                converted_path: Path = run_libreoffice(input_path, Path(temporary_directory), standard)
+                converted_path: Path = run_libreoffice(input_path, Path(temporary_directory), standard, export_filter)
 
                 progress_bar.update(PROGRESS_CONVERSION_STEP)
                 progress_bar.set_description("Improving")
                 progress_bar.refresh()
 
-                with PdfImprover(pdfix, input_path, converted_path) as improver:
+                with improver_class(pdfix, input_path, converted_path) as improver:
                     improver.improve()
                     improver.save(output_path)
 

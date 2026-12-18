@@ -1,5 +1,5 @@
 {
-    "name": "Convert to PDF",
+    "name": "Convert Office to PDF",
     "version": "v0.0.0",
     "actions": [
         {
@@ -22,6 +22,154 @@
                     "flags": 2,
                     "type": "file_path",
                     "ext": "docx",
+                    "value": ""
+                },
+                {
+                    "name": "output_pdf",
+                    "desc": "Output PDF file",
+                    "flags": 4,
+                    "type": "file_path",
+                    "ext": "pdf",
+                    "value": ""
+                }
+            ],
+            "params": [
+                {
+                    "title": "PDF standard",
+                    "name": "standard",
+                    "desc": "Accessibility (and archiving) standard of the output PDF",
+                    "type": "string",
+                    "value": "ua1",
+                    "set": [
+                        {
+                            "desc": "PDF/UA-1 (PDF 1.7)",
+                            "value": "ua1"
+                        },
+                        {
+                            "desc": "PDF/UA-2 (PDF 2.0)",
+                            "value": "ua2"
+                        },
+                        {
+                            "desc": "PDF/UA-1 and PDF/A-2b",
+                            "value": "ua1-a2b"
+                        },
+                        {
+                            "desc": "PDF/UA-2 and PDF/A-4",
+                            "value": "ua2-a4"
+                        }
+                    ]
+                }
+            ],
+            "errors": {
+                "10": "Failed to parse arguments. Please check the usage and try again.",
+                "11": "Output file must be PDF document.",
+                "12": "Output folder does not exist.",
+                "13": "Input file does not exist.",
+                "14": "Missing or invalid parameters.",
+                "20": "Failed to initialize PDFix SDK.",
+                "21": "Failed to activate PDFix SDK account.",
+                "22": "Failed to authorize PDFix SDK account.",
+                "23": "Failed to open converted PDF document.",
+                "30": "Failed to convert document to PDF.",
+                "31": "Failed to open input document. The document is damaged, password protected or in unsupported format.",
+                "32": "Failed to save PDF document."
+            },
+            "progress_regex": "^(?<text>[^:]+):\\s+(?<progress>\\d{1,3})%"
+        },
+        {
+            "title": "Convert Excel to PDF (LibreOffice)",
+            "name": "pdfix_convert_excel_to_pdf_libreoffice",
+            "desc": "Converts Excel workbook (XLSX) to PDF/UA using LibreOffice and PDFix SDK [Local]",
+            "version": "v0.0.0",
+            "icon": "doc_to_pdf",
+            "category": "Conversion",
+            "local": true,
+            "docker": {
+                "name": "pdfix/convert-doc-to-pdf",
+                "tag": "latest"
+            },
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
+            "args": [
+                {
+                    "name": "input_doc",
+                    "desc": "Input Excel workbook",
+                    "flags": 2,
+                    "type": "file_path",
+                    "ext": "xlsx",
+                    "value": ""
+                },
+                {
+                    "name": "output_pdf",
+                    "desc": "Output PDF file",
+                    "flags": 4,
+                    "type": "file_path",
+                    "ext": "pdf",
+                    "value": ""
+                }
+            ],
+            "params": [
+                {
+                    "title": "PDF standard",
+                    "name": "standard",
+                    "desc": "Accessibility (and archiving) standard of the output PDF",
+                    "type": "string",
+                    "value": "ua1",
+                    "set": [
+                        {
+                            "desc": "PDF/UA-1 (PDF 1.7)",
+                            "value": "ua1"
+                        },
+                        {
+                            "desc": "PDF/UA-2 (PDF 2.0)",
+                            "value": "ua2"
+                        },
+                        {
+                            "desc": "PDF/UA-1 and PDF/A-2b",
+                            "value": "ua1-a2b"
+                        },
+                        {
+                            "desc": "PDF/UA-2 and PDF/A-4",
+                            "value": "ua2-a4"
+                        }
+                    ]
+                }
+            ],
+            "errors": {
+                "10": "Failed to parse arguments. Please check the usage and try again.",
+                "11": "Output file must be PDF document.",
+                "12": "Output folder does not exist.",
+                "13": "Input file does not exist.",
+                "14": "Missing or invalid parameters.",
+                "20": "Failed to initialize PDFix SDK.",
+                "21": "Failed to activate PDFix SDK account.",
+                "22": "Failed to authorize PDFix SDK account.",
+                "23": "Failed to open converted PDF document.",
+                "30": "Failed to convert document to PDF.",
+                "31": "Failed to open input document. The document is damaged, password protected or in unsupported format.",
+                "32": "Failed to save PDF document."
+            },
+            "progress_regex": "^(?<text>[^:]+):\\s+(?<progress>\\d{1,3})%"
+        },
+        {
+            "title": "Convert PowerPoint to PDF (LibreOffice)",
+            "name": "pdfix_convert_powerpoint_to_pdf_libreoffice",
+            "desc": "Converts PowerPoint presentation (PPTX) to PDF/UA using LibreOffice and PDFix SDK [Local]",
+            "version": "v0.0.0",
+            "icon": "doc_to_pdf",
+            "category": "Conversion",
+            "local": true,
+            "docker": {
+                "name": "pdfix/convert-doc-to-pdf",
+                "tag": "latest"
+            },
+            "program": "docker run -v \"${working_directory}:/data\" -w /data --rm pdfix/convert-doc-to-pdf:latest doc-to-pdf --name \"${license_name}\" --key \"${license_key}\" -i \"/data/${input_doc}\" -o \"/data/${output_pdf}\" --params \"${params}\"",
+            "args": [
+                {
+                    "name": "input_doc",
+                    "desc": "Input PowerPoint presentation",
+                    "flags": 2,
+                    "type": "file_path",
+                    "ext": "pptx",
                     "value": ""
                 },
                 {

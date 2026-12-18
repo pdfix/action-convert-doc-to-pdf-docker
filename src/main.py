@@ -44,7 +44,7 @@ def set_arguments(
         match name:
             case "input":
                 parser.add_argument(
-                    "--input", "-i", type=str, required=True, help="The input document (DOC, DOCX, ODT, RTF, ...)"
+                    "--input", "-i", type=str, required=True, help="The input document (DOCX, XLSX, PPTX, ...)"
                 )
             case "key":
                 parser.add_argument("--key", type=str, default="", nargs="?", help="PDFix license key.")
@@ -135,8 +135,8 @@ def run_doc_to_pdf_subcommand(args) -> None:
 # Docker, nothing leaves your computer; the first run downloads the image and takes longer.
 # @KA:param input_doc
 # @KA:desc Word document to convert. PDFix Desktop offers DOCX files. Only word processing
-# documents are supported; spreadsheets, presentations and PDFs are not. Password-protected
-# documents are not supported.
+# documents are supported; for spreadsheets and presentations use the Excel and PowerPoint actions.
+# Password-protected documents are not supported.
 # @KA:problem "Input file does not exist." (error 13)
 # @KA:solution The file shown in the message was not found. Select an existing document.
 # @KA:problem "Failed to open input document." (error 31)
@@ -197,9 +197,141 @@ def run_doc_to_pdf_subcommand(args) -> None:
 # @KA:problem "Failed to save PDF document." (error 32)
 # @KA:solution The output file cannot be written, for example it is open in another
 # application or the folder is read-only. Close the file or select another output file.
+# @KA:action pdfix_convert_excel_to_pdf_libreoffice
+# @KA:desc Converts an Excel workbook to an accessible PDF (PDF/UA) using LibreOffice. Every sheet
+# becomes a tagged table, with its images, charts and hyperlinks. PDFix SDK then adds what LibreOffice
+# leaves out: a title, link descriptions and the description. The input file is not changed, the PDF
+# is saved as the output file.
+# @KA:context Run when you have the source Excel workbook and need an accessible PDF from it.
+# The result is only as accessible as the workbook: set the document title and add alternative text to
+# images and charts before converting. Runs locally in Docker, nothing leaves your computer; the first
+# run downloads the image and takes longer.
+# @KA:param input_doc
+# @KA:desc Excel workbook (XLSX) to convert. Password-protected workbooks are not supported.
+# @KA:problem "Input file does not exist." (error 13)
+# @KA:solution The file shown in the message was not found. Select an existing document.
+# @KA:problem "Failed to open input document." (error 31)
+# @KA:solution The document is damaged, password-protected or not an Excel workbook.
+# Open it in Excel, remove the password or save it again as XLSX, and run the action again.
+# @KA:param output_pdf
+# @KA:desc Where the PDF is saved. It must have the `.pdf` extension and the folder must already
+# exist; an existing file with the same name is overwritten.
+# @KA:problem "Output file must be PDF document." (error 11)
+# @KA:solution Use an output file name with the `.pdf` extension.
+# @KA:problem "Output folder does not exist." (error 12)
+# @KA:solution Create the folder shown in the message or select another output file.
+# @KA:param standard
+# @KA:desc Standard of the output PDF. **PDF/UA-1** (default) gives the most reliable result.
+# **PDF/UA-2** creates PDF 2.0; LibreOffice support for it is new and some PDF/UA-2 rules may
+# still fail validation. The PDF/A variants also make the PDF suitable for archiving (PDF/A-2b
+# with PDF/UA-1, PDF/A-4 with PDF/UA-2).
+# @KA:problem The PDF/UA-2 output fails some PDF/UA-2 validation rules.
+# @KA:solution Convert with **PDF/UA-1** if PDF/UA-2 is not required, or fix the reported
+# problems in the PDF with PDFix actions.
+# @KA:logic Conversion
+# @KA:desc LibreOffice opens the workbook and exports it as a tagged PDF with PDF/UA compliance switched
+# on. Pages follow the print settings of each sheet: print area, scaling, orientation and page breaks.
+# All table cells are tagged as data cells, header rows are not recognized.
+# @KA:problem A wide sheet is split to several pages.
+# @KA:solution Set the print area and scaling (for example fit all columns on one page) in Excel and
+# convert again.
+# @KA:problem PDF/UA validation reports missing alternative text.
+# @KA:solution Add alternative text to the images and charts in the Excel workbook and convert again, or
+# fix the PDF with PDFix actions.
+# @KA:logic Improvements
+# @KA:desc After LibreOffice, PDFix SDK adds only what is missing and keeps everything LibreOffice
+# wrote. A workbook without title gets its file name as title. A link gets its ScreenTip from the
+# workbook as description, or its text (or its address) when it has none. The description ("Comments")
+# becomes the PDF subject when the workbook has no subject.
+# @KA:problem The document language of the PDF is wrong.
+# @KA:solution Excel workbooks do not store the language of their text, so LibreOffice writes its default
+# (en-US). Set the document language with PDFix actions.
+# @KA:logic PDFix license
+# @KA:desc The license name and key from PDFix Desktop are used to authorize PDFix SDK. Without a
+# license the trial is used, which adds watermarks and may redact random content in the output PDF.
+# @KA:problem "Failed to authorize PDFix SDK account." (error 22) or "Failed to activate PDFix SDK
+# account." (error 21)
+# @KA:solution The license name or key is not valid. Check the license in PDFix Desktop settings.
+# @KA:logic Fonts
+# @KA:desc Microsoft fonts are not included. Calibri, Cambria, Arial, Times New Roman and
+# Courier New are replaced by fonts with the same character widths (Carlito, Caladea,
+# Liberation), so the page layout is kept but the font names in the PDF differ. Other
+# missing fonts are replaced by DejaVu fonts, which can change the layout.
+# @KA:logic Conversion failed
+# @KA:desc When LibreOffice cannot convert the document, the action stops and no PDF is
+# created. The log shows the LibreOffice output.
+# @KA:problem "Failed to convert document to PDF." (error 30)
+# @KA:solution Open the document in Excel, save it again as XLSX and run the action again.
+# @KA:problem "Failed to save PDF document." (error 32)
+# @KA:solution The output file cannot be written, for example it is open in another
+# application or the folder is read-only. Close the file or select another output file.
+# @KA:action pdfix_convert_powerpoint_to_pdf_libreoffice
+# @KA:desc Converts a PowerPoint presentation to an accessible PDF (PDF/UA) using LibreOffice. Every
+# slide becomes one page, tagged from its titles, lists, tables, images and hyperlinks. PDFix SDK then
+# adds what LibreOffice leaves out: a title, link descriptions, the document language, list numbering
+# and the description. The input file is not changed, the PDF is saved as the output file.
+# @KA:context Run when you have the source PowerPoint presentation and need an accessible PDF from it.
+# The result is only as accessible as the presentation: set the document title, give every slide a
+# title and add alternative text to images before converting. Runs locally in Docker, nothing leaves
+# your computer; the first run downloads the image and takes longer.
+# @KA:param input_doc
+# @KA:desc PowerPoint presentation (PPTX) to convert. Password-protected presentations are not
+# supported.
+# @KA:problem "Input file does not exist." (error 13)
+# @KA:solution The file shown in the message was not found. Select an existing document.
+# @KA:problem "Failed to open input document." (error 31)
+# @KA:solution The document is damaged, password-protected or not a PowerPoint presentation.
+# Open it in PowerPoint, remove the password or save it again as PPTX, and run the action again.
+# @KA:param output_pdf
+# @KA:desc Where the PDF is saved. It must have the `.pdf` extension and the folder must already
+# exist; an existing file with the same name is overwritten.
+# @KA:problem "Output file must be PDF document." (error 11)
+# @KA:solution Use an output file name with the `.pdf` extension.
+# @KA:problem "Output folder does not exist." (error 12)
+# @KA:solution Create the folder shown in the message or select another output file.
+# @KA:param standard
+# @KA:desc Standard of the output PDF. **PDF/UA-1** (default) gives the most reliable result.
+# **PDF/UA-2** creates PDF 2.0; LibreOffice support for it is new and some PDF/UA-2 rules may
+# still fail validation. The PDF/A variants also make the PDF suitable for archiving (PDF/A-2b
+# with PDF/UA-1, PDF/A-4 with PDF/UA-2).
+# @KA:problem The PDF/UA-2 output fails some PDF/UA-2 validation rules.
+# @KA:solution Convert with **PDF/UA-1** if PDF/UA-2 is not required, or fix the reported
+# problems in the PDF with PDFix actions.
+# @KA:logic Conversion
+# @KA:desc LibreOffice opens the presentation and exports it as a tagged PDF with PDF/UA compliance
+# switched on. Slide titles become headings, lists, tables and images become list, table and figure
+# tags and image alternative text is kept.
+# @KA:problem PDF/UA validation reports problems in the converted PDF.
+# @KA:solution Tags of presentations from LibreOffice are less complete than those of Word documents. Add
+# missing alternative text in PowerPoint and convert again, and fix the rest with PDFix actions.
+# @KA:logic Improvements
+# @KA:desc After LibreOffice, PDFix SDK adds only what is missing and keeps everything LibreOffice
+# wrote. A presentation without title gets its file name as title. A link gets its ScreenTip from the
+# presentation as description, or its text (or its address) when it has none. The document language is
+# set to the language of most of the text on the slides. Lists get the list numbering required by
+# PDF/UA-2. The description ("Comments") becomes the PDF subject when the presentation has no subject.
+# @KA:logic PDFix license
+# @KA:desc The license name and key from PDFix Desktop are used to authorize PDFix SDK. Without a
+# license the trial is used, which adds watermarks and may redact random content in the output PDF.
+# @KA:problem "Failed to authorize PDFix SDK account." (error 22) or "Failed to activate PDFix SDK
+# account." (error 21)
+# @KA:solution The license name or key is not valid. Check the license in PDFix Desktop settings.
+# @KA:logic Fonts
+# @KA:desc Microsoft fonts are not included. Calibri, Cambria, Arial, Times New Roman and
+# Courier New are replaced by fonts with the same character widths (Carlito, Caladea,
+# Liberation), so the page layout is kept but the font names in the PDF differ. Other
+# missing fonts are replaced by DejaVu fonts, which can change the layout.
+# @KA:logic Conversion failed
+# @KA:desc When LibreOffice cannot convert the document, the action stops and no PDF is
+# created. The log shows the LibreOffice output.
+# @KA:problem "Failed to convert document to PDF." (error 30)
+# @KA:solution Open the document in PowerPoint, save it again as PPTX and run the action again.
+# @KA:problem "Failed to save PDF document." (error 32)
+# @KA:solution The output file cannot be written, for example it is open in another
+# application or the folder is read-only. Close the file or select another output file.
 def doc_to_pdf(license_name: str, license_key: str, input_path: str, output_path: str, standard: str) -> None:
     """
-    Converts word processing document to PDF document.
+    Converts Word, Excel or PowerPoint document to PDF document.
 
     Args:
         license_name (str): PDFix license name (e-mail).
@@ -241,7 +373,7 @@ def main() -> None:
     # Doc to pdf subcommand
     doc_to_pdf_parser = subparsers.add_parser(
         "doc-to-pdf",
-        help="Convert word processing document to PDF/UA document.",
+        help="Convert Word, Excel or PowerPoint document to PDF/UA document.",
     )
     set_arguments(doc_to_pdf_parser, ["name", "key", "input", "output", "params"], True, "Output PDF file")
     doc_to_pdf_parser.set_defaults(func=run_doc_to_pdf_subcommand)

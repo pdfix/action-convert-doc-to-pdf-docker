@@ -28,5 +28,21 @@ PROGRESS_IMPROVEMENT_STEP: int = 30  # PDFix SDK improvements and saving
 # Longest text read from a tag (link text used as link description, list label)
 TAG_TEXT_MAX_LENGTH: int = 1000
 
-DOCX_CORE_PROPERTIES_PATH: str = "docProps/core.xml"
-DOCX_DESCRIPTION_TAG: str = "{http://purl.org/dc/elements/1.1/}description"
+# Input extension -> LibreOffice application, every other extension is opened as a word processing document
+EXCEL_EXTENSIONS: tuple[str, ...] = (".xlsx", ".xls", ".ods")
+POWERPOINT_EXTENSIONS: tuple[str, ...] = (".pptx", ".ppt", ".odp")
+WORD_EXPORT_FILTER: str = "writer_pdf_Export"
+EXCEL_EXPORT_FILTER: str = "calc_pdf_Export"
+POWERPOINT_EXPORT_FILTER: str = "impress_pdf_Export"
+
+# Parts of DOCX, XLSX and PPTX (zip with XML files)
+OOXML_CORE_PROPERTIES_PATH: str = "docProps/core.xml"
+OOXML_DESCRIPTION_TAG: str = "{http://purl.org/dc/elements/1.1/}description"
+OOXML_RELATIONSHIP_ID_ATTRIBUTE: str = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+XLSX_SHEETS_PATH: str = "xl/worksheets"
+PPTX_SLIDES_PATH: str = "ppt/slides"
+PPTX_PARAGRAPH_TAG: str = "{http://schemas.openxmlformats.org/drawingml/2006/main}p"
+PPTX_LINK_TAG: str = "{http://schemas.openxmlformats.org/drawingml/2006/main}hlinkClick"
+PPTX_RUN_TAG: str = "{http://schemas.openxmlformats.org/drawingml/2006/main}r"
+PPTX_RUN_PROPERTIES_TAG: str = "{http://schemas.openxmlformats.org/drawingml/2006/main}rPr"
+PPTX_TEXT_TAG: str = "{http://schemas.openxmlformats.org/drawingml/2006/main}t"

@@ -1,10 +1,10 @@
-# Word to PDF
+# Convert Office to PDF
 
-A Docker image that converts Word documents (DOC, DOCX) and other word processing documents (ODT, RTF, ...) to accessible PDF (PDF/UA) using headless LibreOffice, then adds what LibreOffice leaves out using **PDFix SDK**. A **PDFix SDK** license is required.
+A Docker image that converts Word (DOCX), Excel (XLSX) and PowerPoint (PPTX) documents to accessible PDF (PDF/UA) using headless LibreOffice, then adds what LibreOffice leaves out using **PDFix SDK**. A **PDFix SDK** license is required.
 
 ## Table of Contents
 
-- [Word to PDF](#word-to-pdf)
+- [Convert Office to PDF](#convert-office-to-pdf)
   - [Getting started](#getting-started)
   - [Usage](#usage)
   - [Commands](#commands)
@@ -31,7 +31,7 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest <comm
 
 ## Commands
 
-- `doc-to-pdf`: Convert a word processing document to PDF/UA
+- `doc-to-pdf`: Convert a Word, Excel or PowerPoint document to PDF/UA
 
 ## Arguments
 
@@ -41,7 +41,7 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest <comm
 |---|:---:|---|---|
 | `--name` | no | String (PDFix account license name) | PDFix license name |
 | `--key` | no | String (PDFix account license key) | PDFix license key |
-| `--input`, `-i` | yes | Path to an existing `.docx`, `.doc`, `.odt`, `.rtf`, ... file | Input document |
+| `--input`, `-i` | yes | Path to an existing `.docx`, `.xlsx` or `.pptx` file | Input document, its extension selects the conversion |
 | `--output`, `-o` | yes | Path for the output `.pdf` file in an existing directory | Output PDF |
 | `--params` | yes | Path to a `.json` file | Parameters, see [Params JSON](#params-json) |
 
@@ -61,13 +61,14 @@ docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest <comm
 
 ## How it works
 
-- LibreOffice Writer (headless) converts DOC, DOCX, ODT or RTF into a tagged PDF with PDF/UA (`ua1`, `ua2`) or PDF/A + PDF/UA, depending on `standard`.
-- Tags come from the document: heading styles, lists, tables, image alternative text, hyperlink ScreenTips and the document title.
+- Headless LibreOffice (Writer for DOCX, Calc for XLSX, Impress for PPTX) converts the document into a tagged PDF with PDF/UA (`ua1`, `ua2`) or PDF/A + PDF/UA, depending on `standard`.
+- Tags come from the document: heading styles, lists, tables, image alternative text, hyperlinks and the document title.
 - PDFix SDK then adds only what is missing and saves it as an incremental update, so the LibreOffice output is kept:
   - **Title:** a document without title gets the input file name (without extension).
-  - **Subject:** the DOCX description (Word "Comments") when the document has no subject.
-  - **Link descriptions:** a link without ScreenTip gets its text, or its address when the link is not tagged.
-  - **Document language:** when most of the text is in another language than the document language, the document language is changed; text in the old document language keeps it.
+  - **Subject:** the document description (Office "Comments") when the document has no subject.
+  - **Link descriptions:** a link gets its ScreenTip (LibreOffice keeps it only in Word documents); a link without ScreenTip gets its text, or its address when the link is not tagged.
+  - **Document language (Word):** when most of the text is in another language than the document language, the document language is changed; text in the old document language keeps it.
+  - **Document language (PowerPoint):** the language of most of the text on the slides.
   - **List numbering:** lists with labels get `ListNumbering` instead of `None` or none at all, required by PDF/UA-2: `Disc` / `Unordered` (PDF 2.0) for bullets, `Decimal` / `Ordered` (PDF 2.0) for labels with a letter or digit.
   - Values already in the document are kept; running it again changes nothing.
 - Microsoft fonts are not in the image; metric-compatible replacements (Carlito, Caladea, Liberation) keep the layout.
@@ -100,15 +101,18 @@ Convert a DOCX file to PDF/UA-1 (`params.json` with `"value": "ua1"`):
 docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" -i /data/report.docx -o /data/report.pdf --params /data/params.json
 ```
 
-Convert a DOC file to PDF/UA-1 and PDF/A-2b (`params.json` as in [Params JSON](#params-json)):
+Convert an XLSX file to PDF/UA-1 and PDF/A-2b (`params.json` as in [Params JSON](#params-json)):
 
 ```bash
-docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" -i /data/report.doc -o /data/report.pdf --params /data/params.json
+docker run --rm -v "$(pwd)":/data -w /data pdfix/convert-doc-to-pdf:latest doc-to-pdf --name "${LICENSE_NAME}" --key "${LICENSE_KEY}" -i /data/report.xlsx -o /data/report.pdf --params /data/params.json
 ```
 
 ## Notes
 
 - The PDF is tagged from the document structure. Set the document title, use heading styles, add alternative text to images and a ScreenTip to hyperlinks to get a valid PDF/UA.
+- Older and OpenDocument formats (DOC, ODT, RTF, XLS, ODS, PPT, ODP) are converted too, but ScreenTips, the description and the language of slides are read only from DOCX, XLSX and PPTX.
+- Excel: pages follow the print area and scaling of each sheet, so a wide sheet is split to several pages. Header rows are not tagged as headers. The document language is always `en-US`, because workbooks do not store the language of their text.
+- PowerPoint: tags from LibreOffice are less complete than those of Word documents, so PDF/UA validation can still fail.
 - DOC files lose image alternative text and link ScreenTips in LibreOffice; they cannot be added back. Save the document as DOCX for the best result.
 - Layout and font fidelity is given by LibreOffice; PDFix SDK changes only metadata and tags.
 - PDF/UA-2 export in LibreOffice is new and some PDF/UA-2 rules may still fail validation. Use `ua1` for the most reliable result.

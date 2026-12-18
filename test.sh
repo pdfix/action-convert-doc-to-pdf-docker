@@ -55,17 +55,37 @@ else
 fi
 
 info "Test #03: Run doc-to-pdf for docx file"
-docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.docx -o $TEMPORARY_DIRECTORY/example.pdf --params examples/params.json > /dev/null
-if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/example.pdf" ]; then
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.docx -o $TEMPORARY_DIRECTORY/example_docx.pdf --params examples/params.json > /dev/null
+if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/example_docx.pdf" ]; then
     success "passed"
 else
     error "doc-to-pdf failed on examples/example.docx"
     EXIT_STATUS=1
 fi
 
+info "Test #04: Run doc-to-pdf for xlsx file"
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.xlsx -o $TEMPORARY_DIRECTORY/example_xlsx.pdf --params examples/params.json > /dev/null
+if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/example_xlsx.pdf" ]; then
+    success "passed"
+else
+    error "doc-to-pdf failed on examples/example.xlsx"
+    EXIT_STATUS=1
+fi
+
+info "Test #05: Run doc-to-pdf for pptx file"
+docker run --rm $PLATFORM -v $(pwd):/data -w /data $DOCKER_IMAGE doc-to-pdf -i examples/example.pptx -o $TEMPORARY_DIRECTORY/example_pptx.pdf --params examples/params.json > /dev/null
+if [ -f "$(pwd)/$TEMPORARY_DIRECTORY/example_pptx.pdf" ]; then
+    success "passed"
+else
+    error "doc-to-pdf failed on examples/example.pptx"
+    EXIT_STATUS=1
+fi
+
 info "Cleaning up temporary files from tests"
 rm -f $TEMPORARY_DIRECTORY/config.json
-rm -f $TEMPORARY_DIRECTORY/example.pdf
+rm -f $TEMPORARY_DIRECTORY/example_docx.pdf
+rm -f $TEMPORARY_DIRECTORY/example_xlsx.pdf
+rm -f $TEMPORARY_DIRECTORY/example_pptx.pdf
 rmdir $(pwd)/$TEMPORARY_DIRECTORY
 
 info "Removing testing docker image"
